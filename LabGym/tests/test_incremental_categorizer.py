@@ -67,6 +67,21 @@ class SyntheticDetector:
         return [{'instances': instances}]
 
 
+class SingleAnimalDetector(SyntheticDetector):
+    def inference(self, inputs):
+        frame = int(inputs[0]['image'][0, 0, 0])
+        x = 8 + frame % 5
+        mask = np.zeros((64, 64), dtype=bool)
+        mask[12:29, x:x + 13] = True
+        instances = SimpleNamespace(
+            pred_masks=ArrayOutput(np.asarray([mask])),
+            pred_classes=ArrayOutput(np.zeros(1, dtype=int)),
+            scores=ArrayOutput(np.ones(1)),
+        )
+        instances.to = lambda device: instances
+        return [{'instances': instances}]
+
+
 class RecordingCategorizer:
     def __init__(self, multiclass):
         self.batches = []
@@ -167,3 +182,27 @@ class IncrementalCategorizerTest(TestCase):
                     np.testing.assert_array_equal(np.concatenate(chunks), legacy[indexes])
                 for path in Path(reference.results_path).glob('*probability_matrix*'):
                     self.assertEqual((Path(actual.results_path) / path.name).read_bytes(), path.read_bytes())
+
+    def test_full_pass_pattern_only_craft_data_prunes_unregistered_id(self):
+        with TemporaryDirectory() as output, \
+                patch.object(analysis, 'Detector', SingleAnimalDetector), \
+                patch.object(analysis.cv2, 'VideoCapture', SyntheticVideo):
+            analyzer = analysis.AnalyzeAnimalDetector()
+            analyzer.prepare_analysis(
+                'detector', 'video.avi', output, {'animal': 2}, ['animal'], 0,
+                names_and_colors={'idle': ['white', 'black'], 'moving': ['red', 'white']},
+                length=4, duration=0, animation_analyzer=False,
+                include_bodyparts=False, incremental_categorizer=None,
+            )
+            analyzer.acquire_information(batch_size=1, background_free=False)
+            self.assertIsNotNone(analyzer.register_counts['animal'][0])
+            self.assertIsNone(analyzer.register_counts['animal'][1])
+
+            analyzer.craft_data()
+
+            self.assertEqual(list(analyzer.animal_centers['animal']), [0])
+            self.assertEqual(list(analyzer.register_counts['animal']), [0])
+            self.assertEqual(list(analyzer.pattern_images['animal']), [0])
+            self.assertEqual(len(analyzer.pattern_images['animal'][0]), len(analyzer.all_time))
+            self.assertEqual(analyzer.animations, {})
+            self.assertEqual(analyzer.animal_blobs, {})

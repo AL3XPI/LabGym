@@ -1008,15 +1008,14 @@ class AnalyzeAnimalDetector():
 						del self.animal_inners[animal_name][i]
 						if self.behavior_mode==2:
 							del self.animal_other_inners[animal_name][i]
-					if self.animation_analyzer:
-						if not self._incremental_categorizer:
-							del self.animal_blobs[animal_name][i]
 					if self._incremental_categorizer:
 						del self.event_probability[animal_name][i]
 						for parameters in self.all_behavior_parameters[animal_name].values():
 							del parameters['probability'][i]
 					else:
-						del self.animations[animal_name][i]
+						if self.animation_analyzer:
+							del self.animal_blobs[animal_name][i]
+							del self.animations[animal_name][i]
 						del self.pattern_images[animal_name][i]
 
 			for i in self.animal_centers[animal_name]:
