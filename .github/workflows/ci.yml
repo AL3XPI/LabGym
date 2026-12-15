@@ -27,6 +27,9 @@ jobs:
         uses: wntrblm/nox@2024.03.02
         with:
           python-versions: "3.9, 3.10"
+
+      - name: Pin virtualenv for Python 3.9 sessions
+        run: pipx inject nox "virtualenv<21.16"
       
       # Run tests
       # Linux (requires a virtual display for wx.App())
